@@ -34,6 +34,19 @@ async function readStore(path) {
   return empty;
 }
 
+// Older stores counted each date or version as three numbers, shifting any later numbers too.
+function hiddenKeys(text) {
+  const id = keyOf(text);
+  const expanded = id.replace(/\{(?:date|version)\d*\}/g, '{number} {number} {number}');
+  if (expanded === id) return [id];
+  let n = 0;
+  const legacy = expanded.replace(/\{number\d*\}/g, () => {
+    n += 1;
+    return n === 1 ? '{number}' : `{number${n}}`;
+  });
+  return [id, legacy];
+}
+
 /** Prompts the person saved or hid on purpose. Everything else is derived from history. */
 export async function openStore(path = defaultStorePath()) {
   let data = await readStore(path);
@@ -59,11 +72,12 @@ export async function openStore(path = defaultStorePath()) {
     get saved() {
       return Object.entries(data.saved).map(([name, text]) => ({ name, text }));
     },
-    isHidden: (text) => data.hidden.includes(keyOf(text)),
+    isHidden: (text) => hiddenKeys(text).some((id) => data.hidden.includes(id)),
     save: (name, text) =>
       update((latest) => {
         latest.saved[name] = text;
-        latest.hidden = latest.hidden.filter((id) => id !== keyOf(text));
+        const keys = hiddenKeys(text);
+        latest.hidden = latest.hidden.filter((id) => !keys.includes(id));
       }),
     /** Forgets a saved prompt, or stops suggesting one found in history. */
     hide: (text) =>

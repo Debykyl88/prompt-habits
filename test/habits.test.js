@@ -24,6 +24,25 @@ test('toTemplate replaces the parts that change', () => {
   assert.equal(toTemplate('compare 1 and 2'), 'compare {number} and {number2}');
 });
 
+test('a version or date takes one argument', () => {
+  assert.equal(toTemplate('bump to 1.2.3'), 'bump to {version}');
+  assert.equal(toTemplate('summarize 2026-12-28'), 'summarize {date}');
+  const template = toTemplate('compare 1.2.3 on 2026-01-02 with 10.12.30 on 2026-12-28.');
+  assert.deepEqual(variablesOf(template), ['version', 'date', 'version2', 'date2']);
+  assert.equal(
+    fillTemplate(template, { version: '3.0.0', date: '2026-03-04', version2: '3.1.0', date2: '2026-04-05' }),
+    'compare 3.0.0 on 2026-03-04 with 3.1.0 on 2026-04-05.',
+  );
+});
+
+test('dates and versions respect other variables and dotted addresses', () => {
+  assert.equal(
+    toTemplate('PR 7 for 1.2.3 in /docs/2026-12-28.md at https://example.org/1.2.3 "2026-12-28"'),
+    'PR {number} for {version} in {path} at {url} {text}',
+  );
+  assert.equal(toTemplate('check 192.0.2.1'), 'check {number}.{number2}.{number3}.{number4}');
+});
+
 test('toTemplate leaves ordinary text alone', () => {
   for (const text of ['use the and/or', 'move to v2 and python3', "don't stop", 'e.g. this one']) {
     assert.equal(toTemplate(text), text);

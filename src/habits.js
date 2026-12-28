@@ -10,6 +10,9 @@ const VARIABLES = [
   ['text', /"[^"\n]+"|`[^`\n]+`|“[^”\n]+”/gu],
   // Needs a leading slash, two slashes or a file extension, so that "and/or" stays text.
   ['path', /(?<![\p{L}\p{N}/])(?:(?:~|\.{1,2})?\/(?:[\w.@-]+\/)*[\w.@-]*\w|(?:[\w.@-]+\/){2,}[\w.@-]*\w|(?:[\w.@-]+\/)?[\w-]+\.(?:[cm]?[jt]sx?|py|go|rs|java|kt|rb|php|cs|cpp|c|h|css|html|json|ya?ml|toml|md|sql|sh)\b)/gu],
+  // Match whole versions before numbers, but leave four-part addresses alone.
+  ['version', /(?<![\p{L}\p{N}]|\d\.)\d+\.\d+\.\d+(?![\p{L}\p{N}]|\.\d)/gu],
+  ['date', /(?<![\p{L}\p{N}])\d{4}-\d{2}-\d{2}(?![\p{L}\p{N}])/gu],
   ['number', /(?<![\p{L}\p{N}])\d+(?![\p{L}\p{N}])/gu],
 ];
 
@@ -29,7 +32,7 @@ export function toTemplate(text) {
     );
   }
   const seen = {};
-  return template.replace(/\{(url|text|path|number)\}/g, (_, name) => {
+  return template.replace(/\{(url|text|path|version|date|number)\}/g, (_, name) => {
     seen[name] = (seen[name] ?? 0) + 1;
     return seen[name] === 1 ? `{${name}}` : `{${name}${seen[name]}}`;
   });

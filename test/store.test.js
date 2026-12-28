@@ -30,6 +30,16 @@ for (const content of ['{"saved": {"a"', '', 'null', '[1]', '{"saved": []}', '{"
   });
 }
 
+test('a habit hidden before dates and versions became single arguments stays hidden until saved', async (t) => {
+  const hidden = ['deploy {number} {number2} {number3} on {number4} {number5} {number6} to cluster {number7}'];
+  const { path } = await setUp(t, JSON.stringify({ hidden }));
+  const store = await openStore(path);
+  const text = 'deploy {version} on {date} to cluster {number}';
+  assert.ok(store.isHidden(text));
+  await store.save('deploy', text);
+  assert.ok(!(await openStore(path)).isHidden('deploy 1.2.3 on 2026-12-28 to cluster 2'));
+});
+
 test('keeps changes made by another client', async (t) => {
   const { path } = await setUp(t);
   const [first, second] = [await openStore(path), await openStore(path)];
