@@ -1,6 +1,6 @@
 import { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
-import { fillTemplate, findHabits, keyOf, suggest, variablesOf } from './habits.js';
+import { DEFAULT_MIN_USES, fillTemplate, findHabits, formatUses, keyOf, suggest, variablesOf } from './habits.js';
 import { loadHistory } from './history.js';
 import { toName } from './names.js';
 import { openStore } from './store.js';
@@ -10,9 +10,12 @@ const MAX_COMMANDS = 20;
 const reply = (text) => ({ content: [{ type: 'text', text }] });
 
 /** Builds the MCP server. Reads history again on every suggestion, so new prompts count right away. */
-export async function createServer({ home, storePath, project = process.cwd(), version = '0.0.0' } = {}) {
+export async function createServer({
+  home, storePath, project = process.cwd(), version = '0.0.0', minUses = DEFAULT_MIN_USES,
+} = {}) {
   const store = await openStore(storePath);
-  const habits = async () => findHabits(await loadHistory({ home })).filter((habit) => !store.isHidden(habit.text));
+  const habits = async () =>
+    findHabits(await loadHistory({ home }), { minUses }).filter((habit) => !store.isHidden(habit.text));
 
   const server = new McpServer(
     { name: 'prompt-habits', version },
@@ -52,7 +55,7 @@ export async function createServer({ home, storePath, project = process.cwd(), v
   }
   const initial = await habits();
   for (const { text, uses } of initial.slice(0, MAX_COMMANDS)) {
-    addCommand(toName(text, taken), text, `Used ${uses} times: ${text}`);
+    addCommand(toName(text, taken), text, `Used ${formatUses(uses)}: ${text}`);
   }
 
   server.registerTool(
@@ -70,7 +73,9 @@ export async function createServer({ home, storePath, project = process.cwd(), v
     },
     async ({ draft, after, limit }) => {
       const found = suggest(await habits(), { draft, after, project, limit });
-      if (!found.length) return reply('No repeated prompts found yet. A prompt counts once it has been used 3 times.');
+      if (!found.length) {
+        return reply(`No repeated prompts found yet. A prompt counts after being used ${formatUses(minUses)}.`);
+      }
       return reply(found.map(({ text, reason }, index) => `${index + 1}. ${text} (${reason})`).join('\n'));
     },
   );

@@ -3,6 +3,8 @@
 const DAY = 24 * 60 * 60 * 1000;
 const HALF_LIFE = 30 * DAY;
 const SAME_SITTING = 30 * 60 * 1000;
+export const DEFAULT_MIN_USES = 3;
+export const formatUses = (count) => (count === 1 ? 'once' : `${count} times`);
 
 // The parts of a prompt that change between uses. Order matters: a URL contains slashes and digits.
 const VARIABLES = [
@@ -73,7 +75,7 @@ const increment = (map, key) => map.set(key, (map.get(key) ?? 0) + 1);
  * Finds the prompts a person keeps repeating.
  * @param {Entry[]} entries
  */
-export function findHabits(entries, { minUses = 3, now = Date.now() } = {}) {
+export function findHabits(entries, { minUses = DEFAULT_MIN_USES, now = Date.now() } = {}) {
   const groups = new Map();
   const lastIn = new Map();
   for (const entry of [...entries].sort((a, b) => a.time - b.time)) {
@@ -133,8 +135,8 @@ export function suggest(habits, { draft = '', after = '', project, limit = 5 } =
         reason: followRate
           ? `followed that prompt ${followed} times`
           : here
-            ? `used ${habit.uses} times, ${here} in this project`
-            : `used ${habit.uses} times`,
+            ? `used ${formatUses(habit.uses)}, ${here} in this project`
+            : `used ${formatUses(habit.uses)}`,
       };
     })
     .sort((a, b) => b.score - a.score)

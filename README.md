@@ -60,6 +60,10 @@ npx -y github:u230709007/prompt-habits --after "run the tests" # what you ask ne
 
 Add `--json` for output that other tools can read.
 
+Use `--min-uses 2` to include prompts you have used twice. For an MCP client, add
+`--min-uses 2` after `mcp` in the server command and restart the server. This affects
+suggestions and commands from history. Manually saved commands stay available.
+
 ## Library
 
 To add suggestions to your own chat app, pass in the messages your users sent:
@@ -79,7 +83,7 @@ suggest(habits, { draft: 'ru', after: 'fix the login bug', project: 'web', limit
 ## How it decides
 
 - Prompts are the same habit if they match after ignoring case, punctuation, plural *s*, filler words such as *please*, and the parts that change (numbers, paths, URLs, quoted text). Rewordings such as "run tests" and "check that the tests pass" are not joined.
-- A prompt counts after three uses. One-word replies are ignored.
+- A prompt counts after three uses by default. `--min-uses` accepts a positive whole number. One-word replies are ignored.
 - Recent uses count more: a use loses half its weight every 30 days. Prompts used in the current project, or after the prompt you just sent, move up.
 
 No model is involved, so the same history always gives the same suggestions.

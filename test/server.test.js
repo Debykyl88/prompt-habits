@@ -29,6 +29,8 @@ before(async () => {
     line('/clear', 90_000);
     line('deploy with token=abc123secret', 95_000);
     line('explain this [Pasted text #1 +20 lines]', 99_000);
+    if (i < 2) line('write the changelog', 120_000);
+    if (i === 0) line('check formatting', 180_000);
     codex.push(JSON.stringify({ session_id: `c${i}`, ts: Math.floor(at / 1000), text: 'testleri çalıştır' }));
   }
   await writeFile(join(home, '.claude', 'history.jsonl'), `${claude.join('\n')}\n{broken\n`);
@@ -37,9 +39,9 @@ before(async () => {
 
 after(() => rm(home, { recursive: true, force: true }));
 
-const connect = async () => {
+const connect = async (...args) => {
   const client = new Client({ name: 'test', version: '1.0.0' });
-  await client.connect(new StdioClientTransport({ command: process.execPath, args: [CLI, 'mcp'], env }));
+  await client.connect(new StdioClientTransport({ command: process.execPath, args: [CLI, 'mcp', ...args], env }));
   return client;
 };
 const call = async (client, name, args = {}) =>
@@ -52,6 +54,30 @@ test('repeated prompts become commands with arguments', async () => {
   const { messages } = await client.getPrompt({ name: 'review-pr-number', arguments: { number: '42' } });
   assert.equal(messages[0].content.text, 'review PR 42');
   await client.close();
+});
+
+test('--min-uses sets the cutoff for the list and its empty message', async () => {
+  const run = async (...args) => (await promisify(execFile)(process.execPath, [CLI, ...args], { env })).stdout;
+  assert.match(await run('changelog'), /used 3 times/);
+  const found = JSON.parse(await run('--min-uses', '2', '--json', 'changelog'));
+  assert.equal(found[0].uses, 2);
+  assert.match(await run('--min-uses=5'), /used 5 times/);
+  assert.match(await run('--min-uses', '1', 'formatting'), /used once/);
+});
+
+test('--min-uses applies to MCP commands and suggestions', async (t) => {
+  const client = await connect('--min-uses', '2');
+  t.after(() => client.close());
+  assert.ok((await promptNames(client)).includes('write-the-changelog'));
+  assert.match(await call(client, 'suggest_prompts', { draft: 'changelog' }), /write the changelog/);
+  assert.match(await call(client, 'suggest_prompts', { draft: 'formatting' }), /used 2 times/);
+});
+
+test('invalid --min-uses fails before listing or starting MCP', async () => {
+  const run = promisify(execFile);
+  for (const args of [['--min-uses', '0'], ['mcp', '--min-uses', '1.5']]) {
+    await assert.rejects(run(process.execPath, [CLI, ...args], { env, timeout: 5000 }), /--min-uses must be/);
+  }
 });
 
 test('suggests, saves and hides over MCP', async () => {
