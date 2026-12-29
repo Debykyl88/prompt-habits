@@ -88,6 +88,26 @@ test('keyOf joins dotted Turkish capital I with lowercase i', () => {
   assert.notEqual(keyOf('incele bu dosyayi'), key);
 });
 
+test('Turkish endings on a PR number count toward one habit without changing its wording', () => {
+  const prompts = ["PR 12'yi incele", "PR 15'i incele", "PR 22'yi incele"];
+  const habits = habitsOf(daily(prompts, 1));
+  assert.equal(habits.length, 1);
+  assert.equal(habits[0].uses, 3);
+  assert.equal(habits[0].text, "PR {number}'yi incele");
+  assert.equal(toTemplate(prompts[1]), "PR {number}'i incele");
+  assert.deepEqual(suggest(habits, { after: prompts[1] }), []);
+});
+
+test('keyOf folds only complete Turkish object endings attached to numbers', () => {
+  assert.equal(keyOf("PR 16'yı ve 13’ü incele"), keyOf("PR 19'u ve 15'İ incele"));
+  assert.equal(keyOf("PR 15'I\u0307 incele"), keyOf("PR 13'u\u0308 incele"));
+  const plain = keyOf('PR 12 incele');
+  for (const text of ["PR 12's incele", "PR 12'den incele", "PR 12'yine incele", 'PR 12 yi incele']) {
+    assert.notEqual(keyOf(text), plain);
+  }
+  assert.notEqual(keyOf("a.js'i incele"), keyOf('a.js incele'));
+});
+
 test('keyOf keeps opposites apart', () => {
   assert.notEqual(keyOf('enable dark mode'), keyOf('disable dark mode'));
   assert.notEqual(keyOf('commit and push'), keyOf("commit but don't push"));

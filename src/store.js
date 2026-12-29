@@ -47,6 +47,16 @@ function hiddenKeys(text) {
   return [id, legacy];
 }
 
+// Older keys kept a Turkish number ending as a separate word, without
+// the apostrophe. The most common wording may now have a different ending.
+function matchesHidden(text) {
+  const keys = hiddenKeys(text);
+  if (!/(?:\d|\{number\d*\})['’]/u.test(text)) return (id) => keys.includes(id);
+  return (id) => keys.includes(id) || (
+    typeof id === 'string' && keys.includes(id.replace(/(\{number\d*\}) y?[ıiuü](?= |$)/gu, '$1'))
+  );
+}
+
 /** Prompts the person saved or hid on purpose. Everything else is derived from history. */
 export async function openStore(path = defaultStorePath()) {
   let data = await readStore(path);
@@ -72,12 +82,12 @@ export async function openStore(path = defaultStorePath()) {
     get saved() {
       return Object.entries(data.saved).map(([name, text]) => ({ name, text }));
     },
-    isHidden: (text) => hiddenKeys(text).some((id) => data.hidden.includes(id)),
+    isHidden: (text) => data.hidden.some(matchesHidden(text)),
     save: (name, text) =>
       update((latest) => {
         latest.saved[name] = text;
-        const keys = hiddenKeys(text);
-        latest.hidden = latest.hidden.filter((id) => !keys.includes(id));
+        const matches = matchesHidden(text);
+        latest.hidden = latest.hidden.filter((id) => !matches(id));
       }),
     /** Forgets a saved prompt, or stops suggesting one found in history. */
     hide: (text) =>

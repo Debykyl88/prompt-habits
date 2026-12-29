@@ -53,11 +53,16 @@ export function fillTemplate(template, values = {}) {
 }
 
 // Lowercasing Turkish capital İ adds a combining dot; fold it without changing dotless ı.
-const wordsOf = (text) => text.normalize('NFKC').toLowerCase().replace(/i\u0307/g, 'i').match(/\{\w+\}|[\p{L}\p{M}\p{N}]+/gu) ?? [];
+const foldCase = (text) => text.normalize('NFKC').toLowerCase().replace(/i\u0307/g, 'i');
+const tokenize = (text) => text.match(/\{\w+\}|[\p{L}\p{M}\p{N}]+/gu) ?? [];
+const wordsOf = (text) => tokenize(foldCase(text));
 
 /** Two prompts with the same key are the same habit. Empty when the prompt is too short to be one. */
 export function keyOf(text) {
-  const words = wordsOf(toTemplate(text));
+  // The Turkish accusative ending depends on the number (12'yi, 15'i).
+  // Ignore it only in the grouping key, keeping the displayed template intact.
+  const template = foldCase(toTemplate(text));
+  const words = tokenize(template.replace(/(\{number\d*\})['’]y?[ıiuü](?![\p{L}\p{M}\p{N}_])/gu, '$1'));
   // One-word replies such as "yes" or "continue" aren't worth suggesting.
   if (words.length < 2) return '';
   return words

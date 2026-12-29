@@ -40,6 +40,26 @@ test('a habit hidden before dates and versions became single arguments stays hid
   assert.ok(!(await openStore(path)).isHidden('deploy 1.2.3 on 2026-12-28 to cluster 2'));
 });
 
+test('a hidden Turkish number ending stays hidden when the common wording changes', async (t) => {
+  const hidden = ['pr {number} yi incele', 'pr {number} yine incele'];
+  const { path } = await setUp(t, JSON.stringify({ hidden }));
+  const store = await openStore(path);
+  assert.ok(store.isHidden("PR {number}'i incele"));
+  await store.save('review', "PR {number}'i incele");
+  const reopened = await openStore(path);
+  assert.ok(!reopened.isHidden("PR 12'yi incele"));
+  assert.ok(reopened.isHidden('PR 12 yine incele'));
+});
+
+test('a separate word after a number does not hide a prompt without it', async (t) => {
+  const { path } = await setUp(t);
+  const store = await openStore(path);
+  await store.hide('in step 1 I check');
+  assert.ok(!store.isHidden('in step 1 check'));
+  await store.save('check', 'in step 1 check');
+  assert.ok(store.isHidden('in step 1 I check'));
+});
+
 test('keeps changes made by another client', async (t) => {
   const { path } = await setUp(t);
   const [first, second] = [await openStore(path), await openStore(path)];
